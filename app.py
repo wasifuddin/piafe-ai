@@ -9,6 +9,7 @@ from database.models import (
     save_image, update_image_status,
     save_classification, save_features, save_output,
     get_recent_images, get_stats, get_active_model,
+    create_user, authenticate_user, reset_password
 )
 from pipeline.validator import validate
 from pipeline.preprocessor import preprocess
@@ -37,181 +38,250 @@ st.markdown("""
 
 html, body, [class*="css"] { 
     font-family: 'Inter', sans-serif; 
-    background-color: #f8fafc; 
-    color: #1e293b;
+}
+
+/* Premium Animated Background */
+.stApp {
+    background: linear-gradient(-45deg, #0f172a, #1e1b4b, #312e81, #1e1b4b);
+    background-size: 400% 400%;
+    animation: gradientBG 15s ease infinite;
+    color: #f8fafc;
+}
+
+@keyframes gradientBG {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
 }
 
 h1, h2, h3, h4, h5, h6 {
     font-family: 'Outfit', sans-serif !important;
+    color: #ffffff !important;
+}
+
+p, span, div, label {
+    color: #e2e8f0;
 }
 
 .main .block-container { 
-    padding-top: 2rem; 
+    padding-top: 3rem; 
     max-width: 1200px; 
 }
 
-/* ── Override Streamlit Defaults ──────────────────────────────── */
-.stApp {
-    background: radial-gradient(circle at 15% 50%, rgba(59, 130, 246, 0.08), transparent 50%),
-                radial-gradient(circle at 85% 30%, rgba(139, 92, 246, 0.08), transparent 50%),
-                #f8fafc;
-}
-.stButton>button {
-    background: linear-gradient(135deg, #3B82F6, #6366F1);
-    color: white;
-    border: none;
-    border-radius: 12px;
-    padding: 0.75rem 1.5rem;
-    font-weight: 600;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 4px 15px rgba(59, 130, 246, 0.2);
-}
-.stButton>button:hover {
-    transform: translateY(-2px) scale(1.02);
-    box-shadow: 0 8px 25px rgba(99, 102, 241, 0.35);
-    background: linear-gradient(135deg, #2563eb, #4f46e5);
-    color: white;
-}
-.stTextInput>div>div>input {
-    border-radius: 10px;
-    border: 1px solid rgba(0, 0, 0, 0.1);
-    background: rgba(255, 255, 255, 0.8);
-    color: #1e293b;
-    transition: all 0.2s ease;
-}
-.stTextInput>div>div>input:focus {
-    border-color: #6366F1;
-    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+/* Glassmorphism Forms & Cards */
+[data-testid="stForm"], .metric-card, .meta-card, .feat-card {
+    background: rgba(255, 255, 255, 0.05) !important;
+    backdrop-filter: blur(20px) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 24px !important;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5) !important;
+    padding: 2rem !important;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
-/* ── Login ────────────────────────────────────────────────────── */
+[data-testid="stForm"]:hover, .metric-card:hover, .feat-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.6) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+}
+
+/* Primary Buttons */
+.stButton>button {
+    background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 14px !important;
+    padding: 0.75rem 2rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.5px !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    box-shadow: 0 10px 20px -10px rgba(168, 85, 247, 0.5) !important;
+}
+
+.stButton>button:hover {
+    transform: translateY(-2px) scale(1.02) !important;
+    box-shadow: 0 15px 25px -10px rgba(168, 85, 247, 0.7) !important;
+    background: linear-gradient(135deg, #4f46e5 0%, #9333ea 100%) !important;
+}
+
+/* Inputs */
+.stTextInput [data-baseweb="input"] {
+    border-radius: 12px !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    background: rgba(0, 0, 0, 0.2) !important;
+    transition: all 0.3s ease !important;
+}
+.stTextInput [data-baseweb="input"]:focus-within {
+    border-color: #a855f7 !important;
+    box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.25) !important;
+    background: rgba(0, 0, 0, 0.4) !important;
+}
+.stTextInput [data-baseweb="input"] input {
+    color: #ffffff !important;
+    background: transparent !important;
+    padding: 0.75rem 1rem !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+/* Stop browser autofill from painting inputs white/yellow */
+.stTextInput input:-webkit-autofill,
+.stTextInput input:-webkit-autofill:hover,
+.stTextInput input:-webkit-autofill:focus,
+.stTextInput input:-webkit-autofill:active {
+    -webkit-text-fill-color: #ffffff !important;
+    -webkit-box-shadow: 0 0 0 1000px rgba(0, 0, 0, 0.2) inset !important;
+    box-shadow: 0 0 0 1000px rgba(0, 0, 0, 0.2) inset !important;
+    caret-color: #ffffff !important;
+    transition: background-color 9999s ease-in-out 0s !important;
+}
+/* Keep the password reveal (eye) button on the same dark glass background */
+.stTextInput [data-baseweb="input"] button {
+    background: transparent !important;
+    color: #94a3b8 !important;
+}
+.stTextInput [data-baseweb="input"] > div {
+    background: transparent !important;
+    color: #94a3b8 !important;
+}
+div[data-testid="InputInstructions"] {
+    display: none !important;
+}
+
+/* Tabs Customization */
+[data-testid="stTabs"] button {
+    background-color: transparent !important;
+    border: none !important;
+    color: #94a3b8 !important;
+    font-size: 1rem !important;
+    font-weight: 500 !important;
+    padding: 1rem 1.5rem !important;
+}
+[data-testid="stTabs"] button[aria-selected="true"] {
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    border-bottom: 3px solid #a855f7 !important;
+}
+
+/* Login Logo */
 .login-logo {
-    text-align: center; margin-bottom: 2rem; margin-top: 10vh;
-    animation: fadeInDown 0.8s ease-out;
+    text-align: center; 
+    margin-bottom: 2.5rem; 
+    margin-top: 5vh;
+    animation: fadeInDown 0.8s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .login-logo h2 {
-    font-size: 2.5rem; font-weight: 800; 
-    background: linear-gradient(to right, #1d4ed8, #6366f1);
+    font-size: 4rem; 
+    font-weight: 800; 
+    background: linear-gradient(to right, #a855f7, #6366f1, #3b82f6);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     margin: 0;
+    letter-spacing: -1.5px;
 }
 .login-logo p {
-    font-size: 0.9rem; color: #64748b; margin: 8px 0 0;
+    font-size: 1.1rem; 
+    color: #cbd5e1; 
+    margin: 12px 0 0;
+    font-weight: 300;
 }
 
-/* ── Hero ─────────────────────────────────────────────────────── */
+/* Dashboard Elements */
 .hero {
-    background: linear-gradient(135deg, rgba(219, 234, 254, 0.6), rgba(224, 231, 255, 0.6));
-    border: 1px solid rgba(255, 255, 255, 0.8);
-    backdrop-filter: blur(12px);
-    border-radius: 16px; 
-    padding: 2.5rem; 
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 24px; 
+    padding: 3rem; 
     margin-bottom: 2rem; 
-    color: #1e293b;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.4);
+    text-align: center;
     position: relative;
     overflow: hidden;
 }
 .hero::before {
     content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
-    background: linear-gradient(to right, transparent, rgba(255,255,255,0.6), transparent);
+    background: linear-gradient(to right, transparent, rgba(255,255,255,0.1), transparent);
     transform: skewX(-20deg); animation: shine 6s infinite;
 }
-.hero h2 { font-size: 2rem; font-weight: 800; margin: 0; color: #0f172a;}
-.hero p  { font-size: 1rem; opacity: 0.85; margin: 8px 0 0; color: #475569; }
+.hero h2 { font-size: 2.8rem; margin: 0 0 10px 0; color: #ffffff;}
+.hero p  { font-size: 1.2rem; color: #cbd5e1; margin: 0; }
 
-/* ── Cards (Glassmorphism) ────────────────────────────────────── */
-.metric-card {
-    background: rgba(255, 255, 255, 0.7);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.8);
-    border-radius: 16px;
-    padding: 1.5rem; text-align: center;
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.03);
-}
-.metric-card:hover { 
-    transform: translateY(-5px); 
-    border-color: rgba(99, 102, 241, 0.4);
-    box-shadow: 0 10px 25px rgba(99, 102, 241, 0.12); 
-}
-.metric-num { font-size: 2.5rem; font-weight: 800; color: #4f46e5; font-family: 'Outfit'; line-height: 1.2;}
-.metric-lbl { font-size: 0.75rem; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; }
+.metric-num { font-size: 3rem; font-weight: 800; color: #a855f7; font-family: 'Outfit'; }
+.metric-lbl { font-size: 0.85rem; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 0.15em; }
 
-.meta-card {
-    background: rgba(255, 255, 255, 0.6);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.8);
-    border-radius: 14px; padding: 1.25rem;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.02);
-}
-.meta-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(0,0,0,0.05); font-size: 0.9rem; }
-.meta-row:last-child { border-bottom: none; }
-.meta-key { color: #64748b; font-weight: 500; }
-.meta-val { color: #0f172a; font-weight: 600; }
+.meta-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.meta-key { color: #94a3b8; font-weight: 500; }
+.meta-val { color: #f8fafc; font-weight: 600; }
 
 .room-badge {
     display: inline-block; 
-    background: linear-gradient(135deg, #3B82F6, #6366F1);
-    color: #fff; padding: 8px 24px; border-radius: 30px;
-    font-size: 0.9rem; font-weight: 700; letter-spacing: 0.05em;
-    margin-bottom: 12px; box-shadow: 0 4px 15px rgba(99, 102, 241, 0.25);
+    background: linear-gradient(135deg, #a855f7, #6366f1);
+    color: #fff !important; padding: 10px 28px; border-radius: 30px;
+    font-size: 1rem; font-weight: 700; letter-spacing: 0.05em;
+    box-shadow: 0 10px 20px -10px rgba(168, 85, 247, 0.5);
+    margin-bottom: 1rem;
 }
-.conf-big { font-size: 3.5rem; font-weight: 800; color: #1e293b; line-height: 1; margin: 8px 0; font-family: 'Outfit';}
-.conf-lbl { color: #64748b; font-size: 0.85rem; }
 
-.feat-card {
-    background: rgba(255, 255, 255, 0.7);
-    border: 1px solid rgba(255, 255, 255, 0.9); 
-    border-radius: 14px;
-    padding: 1.15rem; margin-bottom: 12px;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.02);
-}
-.feat-card:hover { 
-    transform: scale(1.02); 
-    border-color: rgba(96, 165, 250, 0.4);
-    background: #ffffff;
-    box-shadow: 0 8px 20px rgba(59, 130, 246, 0.08);
-}
-.feat-title { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #64748b; margin-bottom: 4px; }
-.feat-val   { font-size: 1.2rem; font-weight: 700; color: #0f172a; }
-.feat-conf.good { font-size: 0.8rem; font-weight: 600; color: #059669; margin-top: 4px; }
-.feat-conf.warn { font-size: 0.8rem; font-weight: 600; color: #d97706; margin-top: 4px; }
-.warn-badge { display: inline-block; background: #fef3c7; color: #92400e; font-size: 0.7rem; font-weight: 700; padding: 3px 12px; border-radius: 12px; margin-top: 6px; border: 1px solid rgba(245, 158, 11, 0.3);}
+.conf-big { font-size: 4rem; font-weight: 800; color: #ffffff; line-height: 1; margin: 8px 0; font-family: 'Outfit';}
+.conf-lbl { color: #94a3b8; font-size: 0.85rem; }
 
-.section-hdr { font-size: 1.2rem; font-weight: 700; color: #0f172a; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid rgba(0,0,0,0.06); font-family: 'Outfit'; }
-.step-done { color: #059669; font-weight: 600; display: flex; align-items: center; gap: 8px;}
-.step-run  { color: #2563eb; font-weight: 600; display: flex; align-items: center; gap: 8px;}
-.step-err  { color: #dc2626; font-weight: 600; display: flex; align-items: center; gap: 8px;}
+.feat-title { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #94a3b8; margin-bottom: 4px; }
+.feat-val { color: #ffffff !important; font-size: 1.3rem; font-weight: 700;}
+.feat-conf.good { color: #4ade80 !important; font-size: 0.85rem; font-weight: 600; margin-top: 4px;}
+.feat-conf.warn { color: #fbbf24 !important; font-size: 0.85rem; font-weight: 600; margin-top: 4px;}
+.warn-badge { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); font-size: 0.75rem; font-weight: 700; padding: 4px 12px; border-radius: 12px; margin-top: 8px; display: inline-block;}
 
-.score-label { font-size: 0.85rem; min-width: 120px; color: #64748b; font-weight: 500; }
-.score-label.active { color: #4f46e5; font-weight: 700; }
+.section-hdr { color: #ffffff; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 1rem; margin-bottom: 2rem; font-size: 1.4rem; font-family: 'Outfit';}
+.step-done { color: #4ade80; font-weight: 600; display: flex; align-items: center; gap: 8px;}
+.step-run  { color: #60a5fa; font-weight: 600; display: flex; align-items: center; gap: 8px;}
+.step-err  { color: #f87171; font-weight: 600; display: flex; align-items: center; gap: 8px;}
 
-/* ── Sidebar ──────────────────────────────────────────────────── */
+.score-label { font-size: 0.9rem; min-width: 120px; color: #94a3b8; font-weight: 500; }
+.score-label.active { color: #a855f7; font-weight: 700; }
+
+/* Sidebar Premium styling */
 [data-testid="stSidebar"] {
-    background-color: #ffffff;
-    border-right: 1px solid rgba(0,0,0,0.05);
+    background: rgba(15, 23, 42, 0.6) !important;
+    backdrop-filter: blur(20px) !important;
+    border-right: 1px solid rgba(255,255,255,0.05) !important;
+}
+/* Kill the default whitish top bars (app header + sidebar header) */
+[data-testid="stHeader"],
+[data-testid="stSidebarHeader"],
+[data-testid="stSidebarNav"] {
+    background: transparent !important;
+}
+[data-testid="stSidebarCollapseButton"] svg,
+[data-testid="stSidebarHeader"] svg {
+    color: #94a3b8 !important;
+    fill: #94a3b8 !important;
 }
 .sidebar-brand {
-    background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(99, 102, 241, 0.1));
-    padding: 1.5rem 1rem; margin: -1rem -1rem 1.5rem; 
-    border-bottom: 1px solid rgba(0,0,0,0.05);
+    background: transparent;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    padding: 2rem 1rem;
     text-align: center;
 }
-.sidebar-brand h3 { margin: 0; font-size: 1.4rem; font-weight: 800; background: linear-gradient(to right, #1d4ed8, #4f46e5); -webkit-background-clip: text; -webkit-text-fill-color: transparent;}
-.sidebar-brand p  { margin: 4px 0 0; font-size: 0.75rem; color: #64748b; }
-.model-card {
-    background: rgba(0,0,0,0.015); border: 1px solid rgba(0,0,0,0.05);
-    border-radius: 12px; padding: 1rem; margin-top: 1rem;
+.sidebar-brand h3 { 
+    background: linear-gradient(to right, #a855f7, #6366f1);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-size: 1.8rem;
+    margin: 0;
 }
-.mi-label { font-size: 0.65rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; }
-.mi-value { font-size: 0.9rem; font-weight: 600; color: #0f172a; }
+.model-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-top: 1.5rem;
+}
+.mi-label { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: #94a3b8; }
+.mi-value { color: #ffffff; font-size: 1.1rem; font-weight: 600; margin-top: 4px;}
 
 /* Animations */
 @keyframes fadeInDown {
-    from { opacity: 0; transform: translateY(-20px); }
+    from { opacity: 0; transform: translateY(-30px); }
     to { opacity: 1; transform: translateY(0); }
 }
 @keyframes shine {
@@ -219,6 +289,14 @@ h1, h2, h3, h4, h5, h6 {
     20% { left: 200%; }
     100% { left: 200%; }
 }
+
+/* Fix Streamlit specifics */
+.stMarkdown p { color: #cbd5e1; }
+.stProgress > div > div > div > div { background-color: #a855f7 !important; }
+div[data-baseweb="tab-list"] { gap: 10px; flex-wrap: wrap; }
+div[data-baseweb="tab"] { background: transparent !important; }
+div[data-testid="stTabs"] [data-baseweb="tab-list"] > div[role="presentation"],
+div[data-testid="stTabs"] [data-baseweb="tab-list"] button:not([role="tab"]) { display: none !important; background: transparent !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -227,17 +305,16 @@ h1, h2, h3, h4, h5, h6 {
 #  LOGIN GATE
 # ═══════════════════════════════════════════════════════════════════════════ #
 
-VALID_USER = "project"
-VALID_PASS = "altair123"
-
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
+    st.session_state.user_id = None
+    st.session_state.username = None
 
 if not st.session_state.authenticated:
     # Hide sidebar on login page
     st.markdown("<style>[data-testid='stSidebar']{display:none}</style>", unsafe_allow_html=True)
 
-    col_l, col_c, col_r = st.columns([1, 1.2, 1])
+    col_l, col_c, col_r = st.columns([1, 1.5, 1])
     with col_c:
         st.markdown("""
         <div class="login-logo">
@@ -247,17 +324,60 @@ if not st.session_state.authenticated:
         </div>
         """, unsafe_allow_html=True)
 
-        with st.form("login_form"):
-            username = st.text_input("Username", placeholder="Enter username")
-            password = st.text_input("Password", type="password", placeholder="Enter password")
-            submitted = st.form_submit_button("Sign In", use_container_width=True, type="primary")
+        tab_login, tab_signup, tab_forgot = st.tabs(["Sign In", "Sign Up", "Forgot Password"])
+        
+        with tab_login:
+            with st.form("login_form"):
+                username = st.text_input("Username", placeholder="Enter username")
+                password = st.text_input("Password", type="password", placeholder="Enter password")
+                submitted = st.form_submit_button("Sign In", use_container_width=True, type="primary")
 
-            if submitted:
-                if username == VALID_USER and password == VALID_PASS:
-                    st.session_state.authenticated = True
-                    st.rerun()
-                else:
-                    st.error("Invalid username or password.")
+                if submitted:
+                    with st.spinner("Signing in... Please wait."):
+                        success, user_id = authenticate_user(username, password)
+                    if success:
+                        st.session_state.authenticated = True
+                        st.session_state.user_id = user_id
+                        st.session_state.username = username
+                        st.rerun()
+                    else:
+                        st.error("Invalid username or password.")
+                        
+        with tab_signup:
+            with st.form("signup_form"):
+                new_username = st.text_input("Choose Username", placeholder="Enter username")
+                new_password = st.text_input("Choose Password", type="password", placeholder="Enter password")
+                security_answer = st.text_input("Security Answer (for password reset)", placeholder="What is your favorite pet's name?")
+                submitted_up = st.form_submit_button("Sign Up", use_container_width=True, type="primary")
+                
+                if submitted_up:
+                    if not new_username or not new_password or not security_answer:
+                        st.error("Please fill all fields.")
+                    else:
+                        with st.spinner("Creating your account..."):
+                            success, msg = create_user(new_username, new_password, security_answer)
+                        if success:
+                            st.success(msg + " You can now sign in.")
+                        else:
+                            st.error(msg)
+                            
+        with tab_forgot:
+            with st.form("forgot_form"):
+                fg_username = st.text_input("Username", placeholder="Enter username")
+                fg_security_answer = st.text_input("Security Answer", placeholder="What is your favorite pet's name?")
+                fg_new_password = st.text_input("New Password", type="password", placeholder="Enter new password")
+                submitted_fg = st.form_submit_button("Reset Password", use_container_width=True, type="primary")
+                
+                if submitted_fg:
+                    if not fg_username or not fg_security_answer or not fg_new_password:
+                        st.error("Please fill all fields.")
+                    else:
+                        with st.spinner("Resetting password..."):
+                            success, msg = reset_password(fg_username, fg_security_answer, fg_new_password)
+                        if success:
+                            st.success(msg)
+                        else:
+                            st.error(msg)
     st.stop()
 
 
@@ -284,9 +404,18 @@ with st.sidebar:
     </div>
     """, unsafe_allow_html=True)
 
+    st.markdown(f"""
+    <div class="model-card">
+        <div class="mi-label">Logged In As</div>
+        <div class="mi-value">{st.session_state.username}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
     st.divider()
     if st.button("Sign Out", use_container_width=True):
         st.session_state.authenticated = False
+        st.session_state.user_id = None
+        st.session_state.username = None
         st.rerun()
 
 
@@ -360,7 +489,7 @@ if "Analyze Image" in page:
 
     # Stage 2
     log_msg("Stage 2: Pre-processing image…")
-    image_id = save_image(tmp_path, meta["format"], meta["width"], meta["height"])
+    image_id = save_image(tmp_path, meta["format"], meta["width"], meta["height"], st.session_state.user_id)
     update_image_status(image_id, "processing")
     array, pil_224 = preprocess(tmp_path)
     prog.progress(40)
@@ -491,7 +620,7 @@ elif "Dashboard" in page:
     </div>
     """, unsafe_allow_html=True)
 
-    stats = get_stats()
+    stats = get_stats(st.session_state.user_id)
     m1, m2, m3, m4 = st.columns(4)
     with m1:
         st.markdown(f'<div class="metric-card"><div class="metric-num">{stats["total_images"]}</div><div class="metric-lbl">Images Processed</div></div>', unsafe_allow_html=True)
@@ -511,7 +640,7 @@ elif "Dashboard" in page:
         dist = stats.get("room_distribution", {})
         if dist:
             df_dist = pd.DataFrame(list(dist.items()), columns=["Room Type", "Count"]).sort_values("Count", ascending=False)
-            st.bar_chart(df_dist.set_index("Room Type"))
+            st.bar_chart(df_dist.set_index("Room Type"), color="#a855f7")
         else:
             st.info("No analyses yet. Upload an image to get started.")
 
@@ -526,7 +655,7 @@ elif "Dashboard" in page:
 
     st.divider()
     st.markdown('<div class="section-hdr">Recent Analyses</div>', unsafe_allow_html=True)
-    rows = get_recent_images(20)
+    rows = get_recent_images(st.session_state.user_id, 20)
     if rows:
         df = pd.DataFrame(rows)
         keep = ["image_id", "file_path", "file_format", "width", "height",
